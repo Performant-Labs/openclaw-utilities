@@ -1,6 +1,8 @@
 #!/bin/bash
 # restart-gateway.sh — Build from source, deploy to Homebrew, and restart
-# the gateway via launchd. Ensures stale processes are killed.
+# the gateway via launchd.
+#
+# Delegates to stop-gateway.sh for thorough process cleanup before restarting.
 #
 # Usage:
 #   ./bin/restart-gateway.sh            # build + deploy + restart
@@ -8,6 +10,7 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 OPENCLAW_SRC="${OPENCLAW_SRC:-$HOME/Projects/openclaw}"
 OPENCLAW_DIST="/opt/homebrew/Cellar/openclaw-cli/2026.2.17/libexec/lib/node_modules/openclaw/dist"
 PLIST="$HOME/Library/LaunchAgents/ai.openclaw.gateway.plist"
@@ -26,10 +29,12 @@ fi
 echo "▸ Deploying dist/ → Homebrew..."
 cp -R ./dist/ "$OPENCLAW_DIST/"
 
-# ── Restart ──────────────────────────────────────────────────────────
-echo "▸ Restarting gateway..."
-launchctl unload "$PLIST" 2>/dev/null || true
-sleep 1
+# ── Stop (thorough cleanup) ──────────────────────────────────────────
+echo "▸ Stopping gateway..."
+"$SCRIPT_DIR/stop-gateway.sh"
+
+# ── Start ────────────────────────────────────────────────────────────
+echo "▸ Starting gateway..."
 launchctl load "$PLIST"
 
 # ── Verify ───────────────────────────────────────────────────────────
