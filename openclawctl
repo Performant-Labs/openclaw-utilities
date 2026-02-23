@@ -1,0 +1,101 @@
+#!/bin/bash
+# openclawctl — Unified control script for the OpenClaw gateway.
+#
+# Usage:
+#   openclawctl deploy              Install and configure on this Mac
+#   openclawctl stop                Stop the gateway (thorough cleanup)
+#   openclawctl restart             Build, deploy, and restart the gateway
+#   openclawctl restart --no-build  Deploy and restart (skip build)
+#   openclawctl status              Show gateway process and launchd status
+#   openclawctl logs                Tail the gateway log
+#   openclawctl logs --err          Tail the error log
+#   openclawctl help                Show this help
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+GATEWAY_PORT="${OPENCLAW_GATEWAY_PORT:-18789}"
+LOG_DIR="$HOME/.openclaw/logs"
+
+usage() {
+  echo "Usage: openclawctl <command> [options]"
+  echo ""
+  echo "Commands:"
+  echo "  deploy              Install and configure on this Mac"
+  echo "  stop                Stop the gateway (thorough cleanup)"
+  echo "  restart             Build, deploy, and restart the gateway"
+  echo "  restart --no-build  Deploy and restart (skip build)"
+  echo "  status              Show gateway process and launchd status"
+  echo "  logs                Tail the gateway log (--err for error log)"
+  echo "  help                Show this help"
+}
+
+cmd_status() {
+  echo "▸ Gateway status"
+  echo ""
+
+  # Process check
+  pids=$(pgrep -f "openclaw.*gateway" 2>/dev/null | grep -v "^$$\$" || true)
+  if [ -n "$pids" ]; then
+    echo "  Processes:"
+    for pid in $pids; do
+      echo "    PID $pid"
+    done
+  else
+    echo "  Processes: none"
+  fi
+
+  # Port check
+  port_pids=$(lsof -ti :"$GATEWAY_PORT" 2>/dev/null | tr '\n' ' ' | xargs || true)
+  if [ -n "$port_pids" ]; then
+    echo "  Port $GATEWAY_PORT: in use (PIDs: $port_pids)"
+  else
+    echo "  Port $GATEWAY_PORT: free"
+  fi
+
+  # launchd check
+  if launchctl list "ai.openclaw.gateway" &>/dev/null; then
+    echo "  launchd: loaded"
+  else
+    echo "  launchd: not loaded"
+  fi
+}
+
+cmd_logs() {
+  if [[ "${1:-}" == "--err" ]]; then
+    exec tail -f "$LOG_DIR/gateway.err.log"
+  else
+    exec tail -f "$LOG_DIR/gateway.log"
+  fi
+}
+
+# ── Dispatch ─────────────────────────────────────────────────────────
+command="${1:-help}"
+shift || true
+
+case "$command" in
+  deploy)
+    exec "$SCRIPT_DIR/deploy.sh" "$@"
+    ;;
+  stop)
+    exec "$SCRIPT_DIR/bin/stop-gateway.sh" "$@"
+    ;;
+  restart)
+    exec "$SCRIPT_DIR/bin/restart-gateway.sh" "$@"
+    ;;
+  status)
+    cmd_status
+    ;;
+  logs)
+    cmd_logs "$@"
+    ;;
+  help|--help|-h)
+    usage
+    ;;
+  *)
+    echo "Unknown command: $command"
+    echo ""
+    usage
+    exit 1
+    ;;
+esac
