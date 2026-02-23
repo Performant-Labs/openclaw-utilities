@@ -21,9 +21,11 @@ launchd/           # macOS launchd plist and launcher wrapper
 
 ## Setup
 
-Symlink the plist into launchd:
-
 ```bash
-ln -sf "$(pwd)/launchd/ai.openclaw.gateway.plist" ~/Library/LaunchAgents/ai.openclaw.gateway.plist
-launchctl load ~/Library/LaunchAgents/ai.openclaw.gateway.plist
+git clone https://github.com/Performant-Labs/openclaw-utilities.git
+cd openclaw-utilities
+./deploy.sh
 ```
+
+This makes all scripts executable, creates the log directory, symlinks the
+launchd plist, and loads the gateway job.
